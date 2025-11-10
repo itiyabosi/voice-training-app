@@ -1,21 +1,56 @@
 import { useEffect, useRef, useState } from 'react';
 
 // audioMotion-analyzerの型定義
-let AudioMotionAnalyzer: any = null;
+interface AudioMotionAnalyzerModule {
+  default: new (container: HTMLElement, options: AudioMotionOptions) => AudioMotionAnalyzerInstance;
+}
+
+interface AudioMotionOptions {
+  audioCtx: AudioContext;
+  mode: number;
+  barSpace: number;
+  bgAlpha: number;
+  fillAlpha: number;
+  gradient: string;
+  height: number;
+  lineWidth: number;
+  maxDecibels: number;
+  maxFreq: number;
+  minDecibels: number;
+  minFreq: number;
+  reflexAlpha: number;
+  reflexBright: number;
+  reflexFit: boolean;
+  reflexRatio: number;
+  showBgColor: boolean;
+  showPeaks: boolean;
+  showScaleX: boolean;
+  showScaleY: boolean;
+  smoothing: number;
+  overlay: boolean;
+}
+
+interface AudioMotionAnalyzerInstance {
+  connectInput(source: AudioNode): void;
+  disconnectInput(): void;
+}
+
+let AudioMotionAnalyzer: AudioMotionAnalyzerModule['default'] | null = null;
 
 export function useSpectrogram(
   audioContext: AudioContext | null,
   stream: MediaStream | null,
-  containerRef: React.RefObject<HTMLDivElement>
+  containerRef: React.RefObject<HTMLDivElement | null>
 ) {
   const [isReady, setIsReady] = useState(false);
-  const analyzerInstanceRef = useRef<any>(null);
+  const analyzerInstanceRef = useRef<AudioMotionAnalyzerInstance | null>(null);
 
   // audioMotion-analyzerのロード
   useEffect(() => {
     const loadAudioMotion = async () => {
       try {
-        const module = await import('audiomotion-analyzer');
+        // @ts-ignore - audiomotion-analyzer may not have complete type definitions
+        const module: AudioMotionAnalyzerModule = await import('audiomotion-analyzer');
         AudioMotionAnalyzer = module.default;
         setIsReady(true);
       } catch (err) {
@@ -81,7 +116,7 @@ export function useSpectrogram(
         }
       }
     };
-  }, [isReady, audioContext, stream, containerRef]);
+  }, [isReady, audioContext, stream]); // containerRefは依存配列から削除（Refオブジェクトは再生成されない）
 
   return { isReady };
 }

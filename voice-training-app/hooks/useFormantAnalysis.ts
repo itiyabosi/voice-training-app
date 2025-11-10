@@ -6,8 +6,16 @@ export interface FormantData {
   f3: number | null;
 }
 
-// formantanalyzerの型定義（外部ライブラリのため動的import）
-let FormantAnalyzer: any = null;
+// formantanalyzerの型定義
+interface FormantAnalyzerModule {
+  default: new (sampleRate: number) => FormantAnalyzerInstance;
+}
+
+interface FormantAnalyzerInstance {
+  process(buffer: Float32Array): number[];
+}
+
+let FormantAnalyzer: FormantAnalyzerModule['default'] | null = null;
 
 export function useFormantAnalysis(
   analyser: AnalyserNode | null,
@@ -20,15 +28,16 @@ export function useFormantAnalysis(
   });
 
   const [isReady, setIsReady] = useState(false);
-  const animationFrameRef = useRef<number>();
-  const analyzerInstanceRef = useRef<any>(null);
+  const animationFrameRef = useRef<number | undefined>(undefined);
+  const analyzerInstanceRef = useRef<FormantAnalyzerInstance | null>(null);
 
   // formantanalyzerのロード
   useEffect(() => {
     const loadFormantAnalyzer = async () => {
       try {
-        const module = await import('formantanalyzer');
-        FormantAnalyzer = module.default || module;
+        // @ts-ignore - formantanalyzer has no type definitions
+        const module: FormantAnalyzerModule = await import('formantanalyzer');
+        FormantAnalyzer = module.default;
         setIsReady(true);
       } catch (err) {
         console.error('[FormantAnalyzer] Failed to load:', err);

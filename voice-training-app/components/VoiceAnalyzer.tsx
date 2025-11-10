@@ -1,7 +1,7 @@
 'use client';
 
 import { useRef } from 'react';
-import { useAudioInput } from '@/hooks/useAudioInput';
+import { useAudio } from '@/contexts/AudioContext';
 import { usePitchDetection } from '@/hooks/usePitchDetection';
 import { useFormantAnalysis } from '@/hooks/useFormantAnalysis';
 import { useSpectrogram } from '@/hooks/useSpectrogram';
@@ -11,7 +11,7 @@ import RecordingList from './RecordingList';
 
 export default function VoiceAnalyzer() {
   const spectrogramRef = useRef<HTMLDivElement>(null);
-  const { isRecording: isMicActive, isSupported, error, startRecording: startMic, stopRecording: stopMic, analyser, audioContext, stream } = useAudioInput();
+  const { isRecording: isMicActive, isSupported, error, startRecording: startMic, stopRecording: stopMic, analyser, audioContext, stream } = useAudio();
   const { currentGoal } = useGoal();
 
   // ピッチ検出
@@ -199,7 +199,7 @@ export default function VoiceAnalyzer() {
                         <div className="flex items-baseline gap-1">
                           <span className="font-semibold text-gray-900">セント:</span>
                           <span className="text-lg text-gray-700">
-                            {pitchData.cents > 0 ? '+' : ''}{pitchData.cents}
+                            {pitchData.cents !== null && pitchData.cents > 0 ? '+' : ''}{pitchData.cents}
                           </span>
                         </div>
                       </div>

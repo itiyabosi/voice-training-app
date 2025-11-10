@@ -30,7 +30,7 @@ class VoiceTrainingDB {
 
         // Progress store
         if (!db.objectStoreNames.contains(PROGRESS_STORE)) {
-          const progressStore = db.createObjectStore(PROGRESS_STORE, { keyPath: 'date' });
+          db.createObjectStore(PROGRESS_STORE, { keyPath: 'date' });
         }
       };
     });
@@ -60,7 +60,7 @@ class VoiceTrainingDB {
       const request = store.getAll();
 
       request.onsuccess = () => {
-        const recordings = request.result.map((r: any) => ({
+        const recordings = request.result.map((r: RecordingData & { createdAt: string }) => ({
           ...r,
           createdAt: new Date(r.createdAt),
         }));

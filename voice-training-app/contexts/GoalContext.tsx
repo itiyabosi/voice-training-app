@@ -25,24 +25,27 @@ export function GoalProvider({ children }: { children: ReactNode }) {
     }))
   );
 
-  // LocalStorageから目標を読み込み
+  // LocalStorageからカスタム目標を読み込み
   useEffect(() => {
-    const savedGoalId = localStorage.getItem('currentGoalId');
     const savedCustomGoals = localStorage.getItem('customGoals');
 
     if (savedCustomGoals) {
       try {
         const parsed = JSON.parse(savedCustomGoals);
-        setCustomGoals(
-          parsed.map((g: any) => ({
-            ...g,
-            createdAt: new Date(g.createdAt),
-          }))
-        );
+        const goals = parsed.map((g: any) => ({
+          ...g,
+          createdAt: new Date(g.createdAt),
+        }));
+        setCustomGoals(goals);
       } catch (err) {
         console.error('Failed to parse custom goals:', err);
       }
     }
+  }, []); // 初回のみカスタム目標を読み込み
+
+  // customGoalsが読み込まれた後に現在の目標を復元
+  useEffect(() => {
+    const savedGoalId = localStorage.getItem('currentGoalId');
 
     if (savedGoalId) {
       const allGoals = [...presetGoals, ...customGoals];
@@ -51,7 +54,7 @@ export function GoalProvider({ children }: { children: ReactNode }) {
         setCurrentGoal(goal);
       }
     }
-  }, []);
+  }, [customGoals]); // customGoalsが読み込まれた後に実行
 
   // LocalStorageに保存
   useEffect(() => {

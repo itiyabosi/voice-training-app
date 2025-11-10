@@ -12,25 +12,22 @@ interface VoiceClassifierProps {
   onClassificationChange?: (classification: import('@/hooks/useVoiceClassification').VoiceClassification) => void;
 }
 
-const VOICE_TYPE_LABELS: Record<VoiceType, string> = {
+const VOICE_TYPE_LABELS: Record<Exclude<VoiceType, null>, string> = {
   masculine: '男性的な声',
   feminine: '女性的な声',
   neutral: '中性的な声',
-  null: '未分類',
 };
 
-const VOICE_TYPE_COLORS: Record<VoiceType, string> = {
+const VOICE_TYPE_COLORS: Record<Exclude<VoiceType, null>, string> = {
   masculine: 'from-blue-50 to-blue-100 border-blue-300',
   feminine: 'from-pink-50 to-pink-100 border-pink-300',
   neutral: 'from-purple-50 to-purple-100 border-purple-300',
-  null: 'from-gray-50 to-gray-100 border-gray-300',
 };
 
-const VOICE_TYPE_TEXT_COLORS: Record<VoiceType, string> = {
+const VOICE_TYPE_TEXT_COLORS: Record<Exclude<VoiceType, null>, string> = {
   masculine: 'text-blue-900',
   feminine: 'text-pink-900',
   neutral: 'text-purple-900',
-  null: 'text-gray-900',
 };
 
 export default function VoiceClassifier({

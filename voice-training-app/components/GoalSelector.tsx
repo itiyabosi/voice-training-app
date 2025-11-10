@@ -1,12 +1,9 @@
 'use client';
 
-import { useState } from 'react';
 import { useGoal } from '@/contexts/GoalContext';
-import { VoiceGoal } from '@/types/training';
 
 export default function GoalSelector() {
   const { currentGoal, setCurrentGoal, presetGoals, customGoals } = useGoal();
-  const [showModal, setShowModal] = useState(false);
 
   const allGoals = [...presetGoals, ...customGoals];
 

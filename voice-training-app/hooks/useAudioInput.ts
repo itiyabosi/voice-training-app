@@ -23,6 +23,7 @@ export function useAudioInput() {
   const analyserRef = useRef<AnalyserNode | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const sourceRef = useRef<MediaStreamAudioSourceNode | null>(null);
+  const isRecordingRef = useRef<boolean>(false);
 
   // Safari対応: AudioContextの再開処理
   const resumeAudioContext = useCallback(async (context: AudioContext) => {
@@ -83,6 +84,7 @@ export function useAudioInput() {
         console.warn('[iOS] デバイスが消音モードの場合、音声入力が機能しない可能性があります');
       }
 
+      isRecordingRef.current = true;
       setState(prev => ({
         ...prev,
         isRecording: true,
@@ -124,6 +126,7 @@ export function useAudioInput() {
     }
 
     analyserRef.current = null;
+    isRecordingRef.current = false;
 
     setState(prev => ({
       ...prev,
@@ -139,11 +142,22 @@ export function useAudioInput() {
   // クリーンアップ
   useEffect(() => {
     return () => {
-      if (state.isRecording) {
-        stopRecording();
+      if (isRecordingRef.current) {
+        // MediaStreamの停止
+        if (streamRef.current) {
+          streamRef.current.getTracks().forEach(track => track.stop());
+        }
+        // AudioNodeの切断
+        if (sourceRef.current) {
+          sourceRef.current.disconnect();
+        }
+        // AudioContextのクローズ
+        if (audioContextRef.current) {
+          audioContextRef.current.close();
+        }
       }
     };
-  }, [state.isRecording, stopRecording]);
+  }, []); // 依存配列を空にしてマウント/アンマウント時のみ実行
 
   return {
     ...state,

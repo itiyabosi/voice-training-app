@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+// @ts-ignore - next-pwa has no type definitions
 import withPWA from 'next-pwa';
 
 const nextConfig: NextConfig = {
@@ -9,7 +10,7 @@ export default withPWA({
   dest: 'public',
   register: true,
   skipWaiting: true,
-  disable: process.env.NODE_ENV === 'development',
+  disable: false, // 開発環境でもPWAを有効化
   // Service Worker戦略
   runtimeCaching: [
     {
@@ -47,23 +48,23 @@ export default withPWA({
     },
     {
       urlPattern: /\.(?:js)$/i,
-      handler: 'StaleWhileRevalidate',
+      handler: 'CacheFirst', // Service-Worker戦略.mdに従いCacheFirstに変更
       options: {
         cacheName: 'static-js-assets',
         expiration: {
-          maxEntries: 32,
-          maxAgeSeconds: 24 * 60 * 60, // 24 hours
+          maxEntries: 60,
+          maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
         },
       },
     },
     {
       urlPattern: /\.(?:css|less)$/i,
-      handler: 'StaleWhileRevalidate',
+      handler: 'CacheFirst', // Service-Worker戦略.mdに従いCacheFirstに変更
       options: {
         cacheName: 'static-style-assets',
         expiration: {
-          maxEntries: 32,
-          maxAgeSeconds: 24 * 60 * 60, // 24 hours
+          maxEntries: 60,
+          maxAgeSeconds: 30 * 24 * 60 * 60, // 30 days
         },
       },
     },

@@ -29,7 +29,7 @@ export function usePitchDetection(
     cents: null,
   });
 
-  const animationFrameRef = useRef<number>();
+  const animationFrameRef = useRef<number | undefined>(undefined);
   const detectorRef = useRef<ReturnType<typeof Pitchfinder.YIN> | null>(null);
 
   const detectPitch = useCallback(() => {
@@ -51,8 +51,8 @@ export function usePitchDetection(
 
     const frequency = detectorRef.current(buffer);
 
-    if (frequency && frequency > 50 && frequency < 1000) {
-      // 人間の声の範囲に制限
+    if (frequency && frequency > 50 && frequency < 1500) {
+      // 人間の声の範囲に制限（基音周波数: 85-1400Hz程度）
       const { note, cents } = frequencyToNote(frequency);
       setPitchData({
         frequency: Math.round(frequency * 10) / 10,

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { useAudioInput } from '@/hooks/useAudioInput';
+import { useAudio } from '@/contexts/AudioContext';
 import { usePitchDetection } from '@/hooks/usePitchDetection';
 import { useFormantAnalysis } from '@/hooks/useFormantAnalysis';
 import VoiceClassifier from './VoiceClassifier';
@@ -10,7 +10,7 @@ import { VoiceClassification } from '@/hooks/useVoiceClassification';
 
 export default function AIAnalysisPage() {
   const { isRecording, isSupported, error, startRecording, stopRecording, analyser, audioContext } =
-    useAudioInput();
+    useAudio();
   const pitchData = usePitchDetection(analyser, audioContext);
   const formantData = useFormantAnalysis(analyser, audioContext);
 

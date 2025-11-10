@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { RecordingData } from '@/types/training';
 
 interface RecordingListProps {
@@ -8,40 +8,58 @@ interface RecordingListProps {
   onDelete: (id: string) => void;
 }
 
+interface AudioElementData {
+  audio: HTMLAudioElement;
+  url: string;
+}
+
 export default function RecordingList({ recordings, onDelete }: RecordingListProps) {
   const [playingId, setPlayingId] = useState<string | null>(null);
-  const [audioElements] = useState<Map<string, HTMLAudioElement>>(new Map());
+  const [audioElements] = useState<Map<string, AudioElementData>>(new Map());
+
+  // コンポーネントのクリーンアップ: Blob URLを解放
+  useEffect(() => {
+    return () => {
+      audioElements.forEach(({ audio, url }) => {
+        audio.pause();
+        URL.revokeObjectURL(url);
+      });
+      audioElements.clear();
+    };
+  }, [audioElements]);
 
   const playRecording = (recording: RecordingData) => {
     // 既存の再生を停止
     if (playingId) {
-      const prevAudio = audioElements.get(playingId);
-      if (prevAudio) {
-        prevAudio.pause();
-        prevAudio.currentTime = 0;
+      const prevAudioData = audioElements.get(playingId);
+      if (prevAudioData) {
+        prevAudioData.audio.pause();
+        prevAudioData.audio.currentTime = 0;
       }
     }
 
     // 新しい音声を再生
-    let audio = audioElements.get(recording.id);
-    if (!audio) {
-      audio = new Audio(URL.createObjectURL(recording.blob));
-      audioElements.set(recording.id, audio);
+    let audioData = audioElements.get(recording.id);
+    if (!audioData) {
+      const url = URL.createObjectURL(recording.blob);
+      const audio = new Audio(url);
+      audioData = { audio, url };
+      audioElements.set(recording.id, audioData);
 
       audio.onended = () => {
         setPlayingId(null);
       };
     }
 
-    audio.play();
+    audioData.audio.play();
     setPlayingId(recording.id);
   };
 
   const stopRecording = (id: string) => {
-    const audio = audioElements.get(id);
-    if (audio) {
-      audio.pause();
-      audio.currentTime = 0;
+    const audioData = audioElements.get(id);
+    if (audioData) {
+      audioData.audio.pause();
+      audioData.audio.currentTime = 0;
     }
     setPlayingId(null);
   };

@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import { RecordingData } from '@/types/training';
+import { voiceTrainingDB } from '@/lib/db';
 
 interface RecordingMetrics {
   pitchSum: number;
@@ -62,7 +63,7 @@ export function useRecording(
         }
       };
 
-      mediaRecorder.onstop = () => {
+      mediaRecorder.onstop = async () => {
         const blob = new Blob(chunksRef.current, { type: 'audio/webm;codecs=opus' });
         const duration = (Date.now() - startTimeRef.current) / 1000;
 
@@ -82,8 +83,15 @@ export function useRecording(
           createdAt: new Date(),
         };
 
-        setRecordings((prev) => [...prev, recording]);
-        console.log('[Recording] Saved:', recording);
+        // IndexedDBに保存
+        try {
+          await voiceTrainingDB.saveRecording(recording);
+          setRecordings((prev) => [...prev, recording]);
+          console.log('[Recording] Saved to IndexedDB:', recording);
+        } catch (err) {
+          console.error('[Recording] Failed to save to IndexedDB:', err);
+          alert('録音の保存に失敗しました');
+        }
       };
 
       mediaRecorderRef.current = mediaRecorder;
