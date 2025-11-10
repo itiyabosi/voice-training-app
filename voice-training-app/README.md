@@ -139,17 +139,20 @@ voice-training-app/
 - ✅ audioMotion.js スペクトログラム可視化
 - ✅ UIコンポーネント作成
 
-### Phase 2（予定） - 3週間
-- 練習モード実装
-- 目標設定機能
-- 録音・再生機能
-- 進捗トラッキング
+### Phase 2（完了） ✅ - 3週間
+- ✅ 目標設定機能（5つのプリセット目標）
+- ✅ 練習モードUI（目標との比較表示、カラーコーディング）
+- ✅ MediaRecorder API 録音機能
+- ✅ 録音再生とメトリクス表示
+- ✅ IndexedDB 進捗トラッキング
+- ✅ 進捗データ可視化（過去30日間）
 
-### Phase 3（予定） - 6週間
-- AI音声分析（CREPE）
-- データベース連携（Supabase）
-- PWA化（オフライン対応）
-- WebAssembly最適化
+### Phase 3（開発中） - 6週間
+- ✅ PWA化（next-pwa、Service Worker、Manifest）
+- ✅ オフライン対応（Cache-First戦略）
+- ⏳ TensorFlow.js ML声質分類（予定）
+- ⏳ パーソナライズトレーニングプラン（予定）
+- ⏳ WebAssembly最適化（予定）
 
 ## ライセンス
 

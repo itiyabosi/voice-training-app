@@ -1,0 +1,29 @@
+{
+  "name": "両声類訓練アプリ",
+  "short_name": "Voice Training",
+  "description": "リアルタイム音声分析による両声類トレーニングアプリケーション",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#8b5cf6",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["education", "health", "lifestyle"],
+  "lang": "ja",
+  "dir": "ltr",
+  "scope": "/",
+  "screenshots": []
+}
