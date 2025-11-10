@@ -82,5 +82,6 @@ export interface ProgressData {
   averagePitch: number;
   averageF1: number;
   averageF2: number;
-  goalId: string | null;
+  totalDuration: number;
+  goalId?: string | null;
 }
