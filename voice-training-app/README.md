@@ -4,12 +4,27 @@
 
 ## 機能
 
-### Phase 1（現在のバージョン）
+### Phase 1: リアルタイム音声分析
 - **Safari対応マイク入力**: AudioContext.resume()を使用したiOS/Safari対応
 - **リアルタイムピッチ検出**: Pitchfinder (YIN)による高精度ピッチ検出
 - **フォルマント分析**: formantanalyzer.jsによるF1/F2/F3フォルマント抽出
 - **スペクトログラム可視化**: audioMotion-analyzerによる美麗なリアルタイム可視化
 - **声質判定ガイド**: 男性的/女性的な声の目安を表示
+
+### Phase 2: 目標設定・録音・進捗管理
+- **目標設定**: 5つのプリセット目標（女性的な声、中性的な声など）
+- **リアルタイム目標比較**: 現在の声と目標値をカラーコーディング表示
+- **録音機能**: WebM/Opus形式での音声録音とメトリクス自動記録
+- **録音再生**: 過去の録音を再生し、ピッチ・フォルマント値を確認
+- **進捗トラッキング**: IndexedDBによる永続的なデータ保存
+- **進捗可視化**: 過去30日間の練習履歴をグラフ表示
+
+### Phase 3: AI分析・パーソナライズトレーニング・PWA
+- **PWA対応**: オフライン動作、ホーム画面追加可能
+- **AI声質分類**: 5秒間の音声分析で声質を自動判定（男性的/女性的/中性的）
+- **パーソナライズプラン**: 現在の声と目標のギャップを分析し、最適なトレーニングプランを自動生成
+- **エクササイズDB**: ピッチ、F1、F2、共鳴など6種類のトレーニングメニュー
+- **週次目標設定**: 段階的な目標達成をサポート
 
 ## 技術スタック
 
@@ -87,21 +102,39 @@ pnpm start
 
 ```
 voice-training-app/
-├── app/                    # Next.js App Router
-│   ├── layout.tsx         # ルートレイアウト
-│   ├── page.tsx           # ホームページ
-│   └── globals.css        # グローバルスタイル
-├── components/            # Reactコンポーネント
-│   └── VoiceAnalyzer.tsx  # メイン音声分析コンポーネント
-├── hooks/                 # カスタムフック
-│   ├── useAudioInput.ts   # マイク入力管理
+├── app/                           # Next.js App Router
+│   ├── layout.tsx                # PWA対応ルートレイアウト
+│   ├── page.tsx                  # ホームページ
+│   └── globals.css               # グローバルスタイル
+├── components/                    # Reactコンポーネント
+│   ├── VoiceAnalyzer.tsx         # リアルタイム音声分析
+│   ├── GoalSelector.tsx          # 目標設定UI
+│   ├── RecordingList.tsx         # 録音再生
+│   ├── ProgressView.tsx          # 進捗可視化
+│   ├── AIAnalysisPage.tsx        # AI分析統合ページ
+│   ├── VoiceClassifier.tsx       # AI声質分類
+│   └── TrainingPlan.tsx          # パーソナライズプラン表示
+├── hooks/                         # カスタムフック
+│   ├── useAudioInput.ts          # マイク入力管理
 │   ├── usePitchDetection.ts      # ピッチ検出
 │   ├── useFormantAnalysis.ts     # フォルマント分析
-│   └── useSpectrogram.ts         # スペクトログラム可視化
-├── public/                # 静的ファイル
+│   ├── useSpectrogram.ts         # スペクトログラム可視化
+│   ├── useRecording.ts           # 録音機能
+│   ├── useProgress.ts            # 進捗トラッキング
+│   └── useVoiceClassification.ts # AI声質分類
+├── contexts/                      # React Context
+│   └── GoalContext.tsx           # 目標管理グローバルステート
+├── types/                         # TypeScript型定義
+│   ├── training.ts               # 目標・録音データ型
+│   └── training-plan.ts          # トレーニングプラン型とロジック
+├── lib/                           # ユーティリティ
+│   └── db.ts                     # IndexedDB操作
+├── public/                        # 静的ファイル
+│   ├── manifest.json             # PWA Manifest
+│   └── icons/                    # PWAアイコン
 ├── package.json
 ├── tsconfig.json
-├── next.config.ts
+├── next.config.ts                # PWA設定
 └── tailwind.config.ts
 ```
 
@@ -129,6 +162,29 @@ voice-training-app/
 - **動的import**: formantanalyzer/audioMotionの遅延ロード
 - **AudioWorkletNode**: 低レイテンシ音声処理（将来実装予定）
 
+### AI声質分類
+- **手法**: ルールベース機械学習（プライバシー重視）
+- **分析時間**: 5秒間の音声サンプリング（100msごと）
+- **判定基準**:
+  - 女性的な声: ピッチ180-280Hz、F1≥650Hz、F2≥1900Hz
+  - 男性的な声: ピッチ85-180Hz、F1≤550Hz、F2≤1600Hz
+  - 中性的な声: 上記の中間領域
+- **信頼度スコア**: 3つの指標（ピッチ、F1、F2）の総合評価
+- **すべての処理**: ブラウザ内で完結（サーバー送信なし）
+
+### パーソナライズトレーニングプラン
+- **エクササイズDB**: 6種類の科学的根拠に基づくトレーニング
+  - ピッチアップ基礎・中級・安定性
+  - F1/F2フォルマント調整
+  - 共鳴コントロール
+- **ギャップ分析**: 現在値と目標値の差分を自動計算
+- **プラン生成ロジック**:
+  - ピッチ差20Hz以上 → ピッチトレーニング追加
+  - F1差50Hz以上 → F1調整エクササイズ追加
+  - F2差100Hz以上 → F2シフト・共鳴トレーニング追加
+- **期間推定**: ギャップサイズに応じて4〜8週間で自動計算
+- **週次目標**: 最終目標を週単位で分割した段階的目標
+
 ## ロードマップ
 
 ### Phase 1（完了） - 2週間
@@ -147,11 +203,11 @@ voice-training-app/
 - ✅ IndexedDB 進捗トラッキング
 - ✅ 進捗データ可視化（過去30日間）
 
-### Phase 3（開発中） - 6週間
+### Phase 3（完了） ✅ - 6週間
 - ✅ PWA化（next-pwa、Service Worker、Manifest）
 - ✅ オフライン対応（Cache-First戦略）
-- ⏳ TensorFlow.js ML声質分類（予定）
-- ⏳ パーソナライズトレーニングプラン（予定）
+- ✅ AI声質分類（ルールベース機械学習、5秒間音声分析）
+- ✅ パーソナライズトレーニングプラン（6種類のエクササイズ、ギャップ分析）
 - ⏳ WebAssembly最適化（予定）
 
 ## ライセンス
