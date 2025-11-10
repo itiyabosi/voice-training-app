@@ -3,7 +3,12 @@
 import { useState, useEffect } from 'react';
 import { useGoal } from '@/contexts/GoalContext';
 import { VoiceClassification } from '@/hooks/useVoiceClassification';
-import { generateTrainingPlan, TrainingPlan as TrainingPlanType } from '@/types/training-plan';
+import {
+  generateTrainingPlan,
+  TrainingPlan as TrainingPlanType,
+  getExercisesForWeek,
+  getWeeklyProgressMessage,
+} from '@/types/training-plan';
 
 interface TrainingPlanProps {
   classification: VoiceClassification;
@@ -63,6 +68,55 @@ export default function TrainingPlan({ classification }: TrainingPlanProps) {
         <h3 className="text-2xl font-bold text-indigo-900 mb-2">{plan.name}</h3>
         <p className="text-indigo-700 mb-4">{plan.description}</p>
 
+        {/* 週次進捗バー */}
+        <div className="bg-white/70 rounded p-4 mb-4">
+          <div className="flex items-center justify-between mb-2">
+            <p className="text-sm text-gray-600 font-semibold">
+              {getWeeklyProgressMessage(plan)}
+            </p>
+            <div className="flex gap-2">
+              <button
+                onClick={() => {
+                  if (plan.currentWeek > 1) {
+                    setPlan({ ...plan, currentWeek: plan.currentWeek - 1 });
+                  }
+                }}
+                disabled={plan.currentWeek <= 1}
+                className={`px-3 py-1 text-sm rounded ${
+                  plan.currentWeek <= 1
+                    ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                    : 'bg-indigo-500 text-white hover:bg-indigo-600'
+                }`}
+              >
+                ← 前週
+              </button>
+              <button
+                onClick={() => {
+                  if (plan.currentWeek < plan.estimatedWeeks) {
+                    setPlan({ ...plan, currentWeek: plan.currentWeek + 1 });
+                  }
+                }}
+                disabled={plan.currentWeek >= plan.estimatedWeeks}
+                className={`px-3 py-1 text-sm rounded ${
+                  plan.currentWeek >= plan.estimatedWeeks
+                    ? 'bg-gray-200 text-gray-400 cursor-not-allowed'
+                    : 'bg-indigo-500 text-white hover:bg-indigo-600'
+                }`}
+              >
+                次週 →
+              </button>
+            </div>
+          </div>
+          <div className="w-full bg-gray-200 rounded-full h-3">
+            <div
+              className="bg-gradient-to-r from-indigo-500 to-purple-500 h-3 rounded-full transition-all duration-300"
+              style={{
+                width: `${(plan.currentWeek / plan.estimatedWeeks) * 100}%`,
+              }}
+            />
+          </div>
+        </div>
+
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div className="bg-white/70 rounded p-3">
             <p className="text-sm text-gray-600 font-semibold mb-1">週次目標</p>
@@ -78,10 +132,10 @@ export default function TrainingPlan({ classification }: TrainingPlanProps) {
       {/* エクササイズリスト */}
       <div className="space-y-4">
         <h4 className="text-xl font-bold text-gray-800 mb-3">
-          推奨エクササイズ ({plan.exercises.length}個)
+          今週の推奨エクササイズ ({getExercisesForWeek(plan, plan.currentWeek).length}個)
         </h4>
 
-        {plan.exercises.map((exercise, index) => (
+        {getExercisesForWeek(plan, plan.currentWeek).map((exercise, index) => (
           <div
             key={exercise.id}
             className="border-2 border-gray-200 rounded-lg p-5 hover:border-indigo-300 transition-colors"

@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { RecordingData } from '@/types/training';
+import { formatDate, formatFrequency } from '@/lib/utils';
 
 interface RecordingListProps {
   recordings: RecordingData[];
@@ -96,7 +97,7 @@ export default function RecordingList({ recordings, onDelete }: RecordingListPro
                 )}
                 <div>
                   <p className="font-semibold text-gray-800">
-                    {new Date(recording.createdAt).toLocaleString('ja-JP')}
+                    {formatDate(recording.createdAt, 'full')}
                   </p>
                   <p className="text-sm text-gray-500">
                     {recording.duration.toFixed(1)}秒
@@ -116,19 +117,19 @@ export default function RecordingList({ recordings, onDelete }: RecordingListPro
               <div className="bg-blue-50 rounded p-2">
                 <p className="text-xs text-blue-700 font-semibold mb-1">平均ピッチ</p>
                 <p className="font-bold text-blue-900">
-                  {recording.averagePitch ? `${recording.averagePitch} Hz` : 'N/A'}
+                  {formatFrequency(recording.averagePitch, 1)}
                 </p>
               </div>
               <div className="bg-purple-50 rounded p-2">
                 <p className="text-xs text-purple-700 font-semibold mb-1">平均 F1</p>
                 <p className="font-bold text-purple-900">
-                  {recording.averageF1 ? `${recording.averageF1} Hz` : 'N/A'}
+                  {formatFrequency(recording.averageF1, 0)}
                 </p>
               </div>
               <div className="bg-purple-50 rounded p-2">
                 <p className="text-xs text-purple-700 font-semibold mb-1">平均 F2</p>
                 <p className="font-bold text-purple-900">
-                  {recording.averageF2 ? `${recording.averageF2} Hz` : 'N/A'}
+                  {formatFrequency(recording.averageF2, 0)}
                 </p>
               </div>
             </div>

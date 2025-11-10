@@ -20,6 +20,7 @@ export interface TrainingPlan {
   weeklyGoal: string;
   exercises: TrainingExercise[];
   estimatedWeeks: number;
+  currentWeek: number; // 現在の週（1から開始）
   createdAt: Date;
 }
 
@@ -138,6 +139,7 @@ export function generateTrainingPlan(
         EXERCISE_DATABASE['f1-control'],
       ],
       estimatedWeeks: 4,
+      currentWeek: 1,
       createdAt: new Date(),
     };
   }
@@ -186,6 +188,58 @@ export function generateTrainingPlan(
     weeklyGoal,
     exercises,
     estimatedWeeks,
+    currentWeek: 1, // 初期値は1週目
     createdAt: new Date(),
   };
+}
+
+// 週ごとのエクササイズを段階的に生成
+export function getExercisesForWeek(
+  plan: TrainingPlan,
+  week: number
+): TrainingExercise[] {
+  const allExercises = plan.exercises;
+
+  // エクササイズがない場合
+  if (allExercises.length === 0) {
+    return [];
+  }
+
+  // 難易度別に分類
+  const easyExercises = allExercises.filter((e) => e.difficulty === 'easy');
+  const mediumExercises = allExercises.filter((e) => e.difficulty === 'medium');
+  const hardExercises = allExercises.filter((e) => e.difficulty === 'hard');
+
+  const weeklyExercises: TrainingExercise[] = [];
+
+  // Week 1-2: 基礎エクササイズ
+  if (week <= 2) {
+    weeklyExercises.push(...easyExercises.slice(0, 2));
+  }
+  // Week 3-4: 基礎 + 中級
+  else if (week <= 4) {
+    weeklyExercises.push(...easyExercises.slice(0, 1));
+    weeklyExercises.push(...mediumExercises.slice(0, 2));
+  }
+  // Week 5+: 中級 + 上級
+  else {
+    weeklyExercises.push(...mediumExercises.slice(0, 2));
+    weeklyExercises.push(...hardExercises.slice(0, 1));
+  }
+
+  return weeklyExercises.length > 0 ? weeklyExercises : allExercises;
+}
+
+// 週次進捗メッセージ生成
+export function getWeeklyProgressMessage(plan: TrainingPlan): string {
+  const { currentWeek, estimatedWeeks } = plan;
+  const progress = Math.round((currentWeek / estimatedWeeks) * 100);
+
+  if (currentWeek <= 2) {
+    return `基礎トレーニング期間（Week ${currentWeek}/${estimatedWeeks}）- 進捗: ${progress}%`;
+  } else if (currentWeek <= 4) {
+    return `中級トレーニング期間（Week ${currentWeek}/${estimatedWeeks}）- 進捗: ${progress}%`;
+  } else {
+    return `上級トレーニング期間（Week ${currentWeek}/${estimatedWeeks}）- 進捗: ${progress}%`;
+  }
 }

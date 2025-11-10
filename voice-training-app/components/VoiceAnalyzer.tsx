@@ -8,6 +8,7 @@ import { useSpectrogram } from '@/hooks/useSpectrogram';
 import { useRecording } from '@/hooks/useRecording';
 import { useGoal } from '@/contexts/GoalContext';
 import RecordingList from './RecordingList';
+import RecordingComparison from './RecordingComparison';
 
 export default function VoiceAnalyzer() {
   const spectrogramRef = useRef<HTMLDivElement>(null);
@@ -317,6 +318,13 @@ export default function VoiceAnalyzer() {
       {recordings.length > 0 && (
         <div className="mt-8">
           <RecordingList recordings={recordings} onDelete={deleteRecording} />
+        </div>
+      )}
+
+      {/* 録音比較 */}
+      {recordings.length >= 2 && (
+        <div className="mt-8">
+          <RecordingComparison recordings={recordings} />
         </div>
       )}
     </div>

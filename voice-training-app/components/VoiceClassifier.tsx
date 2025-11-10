@@ -114,26 +114,150 @@ export default function VoiceClassifier({
               </div>
             </div>
 
-            {/* 特徴量表示 */}
+            {/* 基本特徴量表示 */}
             {classification.features && (
-              <div className="grid grid-cols-3 gap-3 mt-4">
-                <div className="bg-white/70 rounded p-3">
-                  <p className="text-xs text-gray-600 font-semibold mb-1">平均ピッチ</p>
-                  <p className="text-lg font-bold text-gray-800">
-                    {classification.features.avgPitch.toFixed(1)} Hz
-                  </p>
+              <>
+                <div className="grid grid-cols-3 gap-3 mt-4">
+                  <div className="bg-white/70 rounded p-3">
+                    <p className="text-xs text-gray-600 font-semibold mb-1">平均ピッチ</p>
+                    <p className="text-lg font-bold text-gray-800">
+                      {classification.features.avgPitch.toFixed(1)} Hz
+                    </p>
+                  </div>
+                  <div className="bg-white/70 rounded p-3">
+                    <p className="text-xs text-gray-600 font-semibold mb-1">平均 F1</p>
+                    <p className="text-lg font-bold text-gray-800">
+                      {classification.features.avgF1.toFixed(0)} Hz
+                    </p>
+                  </div>
+                  <div className="bg-white/70 rounded p-3">
+                    <p className="text-xs text-gray-600 font-semibold mb-1">平均 F2</p>
+                    <p className="text-lg font-bold text-gray-800">
+                      {classification.features.avgF2.toFixed(0)} Hz
+                    </p>
+                  </div>
                 </div>
-                <div className="bg-white/70 rounded p-3">
-                  <p className="text-xs text-gray-600 font-semibold mb-1">平均 F1</p>
-                  <p className="text-lg font-bold text-gray-800">
-                    {classification.features.avgF1.toFixed(0)} Hz
-                  </p>
-                </div>
-                <div className="bg-white/70 rounded p-3">
-                  <p className="text-xs text-gray-600 font-semibold mb-1">平均 F2</p>
-                  <p className="text-lg font-bold text-gray-800">
-                    {classification.features.avgF2.toFixed(0)} Hz
-                  </p>
+
+                {/* 高度な音響特徴 */}
+                {(classification.features.pitchVariance !== undefined ||
+                  classification.features.spectralCentroid !== undefined ||
+                  classification.features.harmonicity !== undefined) && (
+                  <div className="grid grid-cols-3 gap-3 mt-3">
+                    {classification.features.pitchVariance !== undefined && (
+                      <div className="bg-white/70 rounded p-3">
+                        <p className="text-xs text-gray-600 font-semibold mb-1">ピッチ変動</p>
+                        <p className="text-lg font-bold text-gray-800">
+                          {classification.features.pitchVariance.toFixed(1)}%
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          {classification.features.pitchVariance > 15 ? '女性的' : '男性的'}
+                        </p>
+                      </div>
+                    )}
+                    {classification.features.spectralCentroid !== undefined && (
+                      <div className="bg-white/70 rounded p-3">
+                        <p className="text-xs text-gray-600 font-semibold mb-1">音色の明るさ</p>
+                        <p className="text-lg font-bold text-gray-800">
+                          {classification.features.spectralCentroid.toFixed(0)} Hz
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          {classification.features.spectralCentroid > 2000 ? '明るい' : '暗い'}
+                        </p>
+                      </div>
+                    )}
+                    {classification.features.harmonicity !== undefined && (
+                      <div className="bg-white/70 rounded p-3">
+                        <p className="text-xs text-gray-600 font-semibold mb-1">声の滑らかさ</p>
+                        <p className="text-lg font-bold text-gray-800">
+                          {(classification.features.harmonicity * 100).toFixed(0)}%
+                        </p>
+                        <p className="text-xs text-gray-500">
+                          {classification.features.harmonicity > 0.7 ? '滑らか' : '粗い'}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+
+            {/* 詳細スコア（研究ベース） */}
+            {classification.detailedScores && (
+              <div className="mt-4 p-4 bg-white/50 rounded border border-gray-200">
+                <h4 className="text-sm font-bold text-gray-800 mb-3">
+                  📊 多次元分析スコア（研究ベース）
+                </h4>
+                <div className="space-y-2">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-gray-700">ピッチ分析 (25%)</span>
+                    <div className="flex items-center gap-2">
+                      <div className="w-32 h-2 bg-gray-200 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-blue-400 to-blue-600"
+                          style={{ width: `${classification.detailedScores.pitchScore * 100}%` }}
+                        />
+                      </div>
+                      <span className="text-xs font-bold text-gray-800 w-12 text-right">
+                        {(classification.detailedScores.pitchScore * 100).toFixed(0)}%
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-gray-700">フォルマント (25%)</span>
+                    <div className="flex items-center gap-2">
+                      <div className="w-32 h-2 bg-gray-200 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-purple-400 to-purple-600"
+                          style={{ width: `${classification.detailedScores.formantScore * 100}%` }}
+                        />
+                      </div>
+                      <span className="text-xs font-bold text-gray-800 w-12 text-right">
+                        {(classification.detailedScores.formantScore * 100).toFixed(0)}%
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-gray-700">MFCC音響特徴 (25%)</span>
+                    <div className="flex items-center gap-2">
+                      <div className="w-32 h-2 bg-gray-200 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-green-400 to-green-600"
+                          style={{ width: `${classification.detailedScores.mfccScore * 100}%` }}
+                        />
+                      </div>
+                      <span className="text-xs font-bold text-gray-800 w-12 text-right">
+                        {(classification.detailedScores.mfccScore * 100).toFixed(0)}%
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-gray-700">スペクトル特性 (15%)</span>
+                    <div className="flex items-center gap-2">
+                      <div className="w-32 h-2 bg-gray-200 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-yellow-400 to-yellow-600"
+                          style={{ width: `${classification.detailedScores.spectralScore * 100}%` }}
+                        />
+                      </div>
+                      <span className="text-xs font-bold text-gray-800 w-12 text-right">
+                        {(classification.detailedScores.spectralScore * 100).toFixed(0)}%
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs text-gray-700">韻律特徴 (10%)</span>
+                    <div className="flex items-center gap-2">
+                      <div className="w-32 h-2 bg-gray-200 rounded-full overflow-hidden">
+                        <div
+                          className="h-full bg-gradient-to-r from-pink-400 to-pink-600"
+                          style={{ width: `${classification.detailedScores.prosodyScore * 100}%` }}
+                        />
+                      </div>
+                      <span className="text-xs font-bold text-gray-800 w-12 text-right">
+                        {(classification.detailedScores.prosodyScore * 100).toFixed(0)}%
+                      </span>
+                    </div>
+                  </div>
                 </div>
               </div>
             )}
@@ -165,12 +289,15 @@ export default function VoiceClassifier({
 
         {/* 説明 */}
         <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
-          <h4 className="font-semibold text-gray-900 mb-2">💡 AI声質分析について</h4>
+          <h4 className="font-semibold text-gray-900 mb-2">💡 研究ベースAI声質分析について</h4>
           <ul className="text-sm text-gray-700 space-y-1">
-            <li>• 5秒間の音声サンプルから声質を自動分析します</li>
-            <li>• ピッチ、F1、F2フォルマントを総合的に評価</li>
-            <li>• 分析結果は練習の参考にご活用ください</li>
-            <li>• すべての処理はブラウザ内で完結（プライバシー保護）</li>
+            <li>• 5秒間で50サンプルを収集し、多次元的に分析</li>
+            <li>• <strong>5つの音響特徴</strong>を統合評価（2024-2025年の研究論文準拠）</li>
+            <li>• <strong>ピッチ・フォルマント</strong>：基本的な声の高さと声道共鳴</li>
+            <li>• <strong>MFCC</strong>：音声認識で使用される高度な音響特徴（最重要）</li>
+            <li>• <strong>スペクトル特性</strong>：音色の明るさ・滑らかさ・質感</li>
+            <li>• <strong>韻律特徴</strong>：ピッチの変動幅（女性は20-30%広い）</li>
+            <li>• すべての処理はブラウザ内で完結（プライバシー完全保護）</li>
           </ul>
         </div>
       </div>

@@ -9,7 +9,7 @@ export function useSupabaseSync() {
   const [syncError, setSyncError] = useState<string | null>(null);
 
   // 録音データをSupabaseに同期
-  const syncRecording = useCallback(async (recording: RecordingData) => {
+  const syncRecording = useCallback(async (recording: RecordingData, retries = 3) => {
     setSyncStatus('syncing');
     setSyncError(null);
 
@@ -22,12 +22,18 @@ export function useSupabaseSync() {
           upsert: true,
         });
 
-      if (uploadError) throw uploadError;
+      if (uploadError) {
+        // ストレージエラーの詳細メッセージ
+        throw new Error(`ストレージアップロード失敗: ${uploadError.message}`);
+      }
 
       // 2. メタデータをPostgreSQLに保存
-      const { data: userData } = await supabase.auth.getUser();
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError) {
+        throw new Error(`認証エラー: ${userError.message}`);
+      }
       if (!userData.user) {
-        throw new Error('User not authenticated');
+        throw new Error('ユーザーがログインしていません');
       }
 
       const { error: dbError } = await supabase.from('recordings').insert({
@@ -41,26 +47,40 @@ export function useSupabaseSync() {
         audio_url: uploadData.path,
       });
 
-      if (dbError) throw dbError;
+      if (dbError) {
+        throw new Error(`データベース保存失敗: ${dbError.message}`);
+      }
 
       setSyncStatus('success');
       console.log('[SupabaseSync] Recording synced successfully:', recording.id);
     } catch (err) {
-      console.error('[SupabaseSync] Error:', err);
+      const errorMessage = err instanceof Error ? err.message : '不明なエラー';
+      console.error('[SupabaseSync] Error:', errorMessage);
+
+      // リトライロジック
+      if (retries > 0 && errorMessage.includes('network')) {
+        console.log(`[SupabaseSync] Retrying... (${retries} attempts left)`);
+        await new Promise((resolve) => setTimeout(resolve, 1000)); // 1秒待機
+        return syncRecording(recording, retries - 1);
+      }
+
       setSyncStatus('error');
-      setSyncError(err instanceof Error ? err.message : 'Unknown error');
+      setSyncError(errorMessage);
     }
   }, []);
 
   // 進捗データをSupabaseに同期
-  const syncProgress = useCallback(async (progress: ProgressData) => {
+  const syncProgress = useCallback(async (progress: ProgressData, retries = 3) => {
     setSyncStatus('syncing');
     setSyncError(null);
 
     try {
-      const { data: userData } = await supabase.auth.getUser();
+      const { data: userData, error: userError } = await supabase.auth.getUser();
+      if (userError) {
+        throw new Error(`認証エラー: ${userError.message}`);
+      }
       if (!userData.user) {
-        throw new Error('User not authenticated');
+        throw new Error('ユーザーがログインしていません');
       }
 
       const { error } = await supabase.from('progress').upsert({
@@ -73,14 +93,25 @@ export function useSupabaseSync() {
         total_duration: progress.totalDuration,
       });
 
-      if (error) throw error;
+      if (error) {
+        throw new Error(`進捗データ保存失敗: ${error.message}`);
+      }
 
       setSyncStatus('success');
       console.log('[SupabaseSync] Progress synced successfully:', progress.date);
     } catch (err) {
-      console.error('[SupabaseSync] Error:', err);
+      const errorMessage = err instanceof Error ? err.message : '不明なエラー';
+      console.error('[SupabaseSync] Error:', errorMessage);
+
+      // リトライロジック
+      if (retries > 0 && errorMessage.includes('network')) {
+        console.log(`[SupabaseSync] Retrying... (${retries} attempts left)`);
+        await new Promise((resolve) => setTimeout(resolve, 1000));
+        return syncProgress(progress, retries - 1);
+      }
+
       setSyncStatus('error');
-      setSyncError(err instanceof Error ? err.message : 'Unknown error');
+      setSyncError(errorMessage);
     }
   }, []);
 
