@@ -48,6 +48,7 @@ export function useProgress() {
               ? (existingProgress.averageF2 * existingProgress.sessionCount + recording.averageF2) /
                 newSessionCount
               : existingProgress.averageF2,
+          totalDuration: existingProgress.totalDuration + recording.duration,
           goalId: recording.goalId,
         };
 
@@ -63,6 +64,7 @@ export function useProgress() {
           averagePitch: recording.averagePitch || 0,
           averageF1: recording.averageF1 || 0,
           averageF2: recording.averageF2 || 0,
+          totalDuration: recording.duration,
           goalId: recording.goalId,
         };
 
