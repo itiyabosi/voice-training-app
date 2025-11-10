@@ -1,6 +1,7 @@
 import VoiceAnalyzer from '@/components/VoiceAnalyzer';
 import GoalSelector from '@/components/GoalSelector';
 import ProgressView from '@/components/ProgressView';
+import AIAnalysisPage from '@/components/AIAnalysisPage';
 
 export default function Home() {
   return (
@@ -14,13 +15,16 @@ export default function Home() {
             リアルタイム音声分析による両声類トレーニング
           </p>
           <p className="text-center text-sm text-gray-500">
-            Phase 2: 目標設定・録音・進捗トラッキング
+            Phase 3: AI声質分析・パーソナライズトレーニング
           </p>
         </div>
 
         <GoalSelector />
 
         <VoiceAnalyzer />
+
+        {/* AI声質分析とパーソナライズトレーニング */}
+        <AIAnalysisPage />
 
         <ProgressView />
       </div>
