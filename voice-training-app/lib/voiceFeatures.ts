@@ -5,6 +5,44 @@
 
 import Meyda, { MeydaFeaturesObject } from 'meyda';
 
+/**
+ * 発声モード（声区）
+ */
+export type VoiceRegistrationType = 'chest' | 'falsetto' | 'mixed' | 'unknown';
+
+export interface VoiceRegistration {
+  type: VoiceRegistrationType;
+  confidence: number; // 0-1
+  indicators: {
+    pitchRange: 'low' | 'mid' | 'high';
+    harmonicRatio: number; // 高調波比率
+    spectralTilt: number; // スペクトル傾斜
+  };
+}
+
+/**
+ * 声質 vs 声色の分離分析
+ */
+export interface VoiceQualityTimbreAnalysis {
+  // 声質（変更困難な固有特性）
+  quality: {
+    vocalTractLength: number; // 声道の長さ（フォルマントから推定）
+    fundamentalCharacter: string; // 'bright' | 'dark' | 'neutral'
+    innateResonance: number; // 固有の共鳴特性
+  };
+
+  // 声色（訓練可能な特性）
+  timbre: {
+    brightness: number; // 明るさ（0-1）
+    spectralEnvelopeShape: string; // スペクトル包絡の形状
+    timbreRichness: number; // 声色の豊かさ
+    controllableResonance: number; // 制御可能な共鳴
+  };
+
+  // 分離スコア（声色の可変性）
+  timbreFlexibility: number; // 0-1、高いほど声色を変えやすい
+}
+
 export interface VoiceFeatures {
   // 基本パラメーター
   pitch: number;
@@ -35,6 +73,14 @@ export interface VoiceFeatures {
   harmonicity: number; // 高調波性（0-1、高いほど滑らか）
   breathiness: number; // 息っぽさ（0-1）
   roughness: number; // 粗さ（0-1）
+
+  // 新規追加：スペクトル包絡と帯域分析
+  spectralEnvelope?: number[]; // スペクトル包絡
+  timbreBand2_4kHz?: number; // 2-4kHz帯域のエネルギー（声色の決定的要素）
+  brightness?: number; // 明るさスコア（0-1）
+
+  // 発声モード
+  voiceRegistration?: VoiceRegistration; // Falsetto/Chest/Mixed検出
 }
 
 export interface FeatureStatistics {
@@ -46,7 +92,7 @@ export interface FeatureStatistics {
 }
 
 /**
- * Meydaを使って音響特徴を抽出
+ * Meydaを使って音響特徴を抽出（強化版）
  */
 export function extractAcousticFeatures(
   audioContext: AudioContext,
@@ -95,6 +141,22 @@ export function extractAcousticFeatures(
       ? Math.min(features.spectralFlux / 100, 1)
       : 0.5;
 
+    // 新機能: スペクトル包絡の抽出
+    const spectralEnvelope = extractSpectralEnvelope(analyser);
+
+    // 新機能: 2-4kHz帯域のエネルギー評価（声色の決定的要素）
+    const timbreBand2_4kHz = analyze2to4kHzBand(analyser, audioContext);
+
+    // 新機能: Brightness（明るさ）スコア
+    const brightness = features.spectralCentroid
+      ? calculateBrightness(features.spectralCentroid, audioContext.sampleRate)
+      : 0.5;
+
+    // 新機能: 発声モード検出
+    const voiceRegistration = features.spectralCentroid && features.rms
+      ? detectVoiceRegistration(pitch, features.spectralCentroid, harmonicity, features.rms)
+      : undefined;
+
     return {
       pitch,
       f1,
@@ -113,6 +175,11 @@ export function extractAcousticFeatures(
       harmonicity,
       breathiness,
       roughness,
+      // 新機能
+      spectralEnvelope,
+      timbreBand2_4kHz,
+      brightness,
+      voiceRegistration,
     };
   } catch (error) {
     console.error('Feature extraction error:', error);
@@ -225,5 +292,251 @@ export function assessPerceptualQuality(features: Partial<VoiceFeatures>): Perce
     breathiness: Math.round(breathiness),
     strain: Math.round(strain),
     naturalness: Math.round(naturalness),
+  };
+}
+
+/**
+ * スペクトル包絡の抽出
+ * 研究: スペクトル包絡は声色（Timbre）の主要決定要因
+ */
+export function extractSpectralEnvelope(
+  analyser: AnalyserNode,
+  smoothingFactor: number = 0.8
+): number[] {
+  const bufferLength = analyser.frequencyBinCount;
+  const dataArray = new Uint8Array(bufferLength);
+  analyser.getByteFrequencyData(dataArray);
+
+  // スムージング処理でスペクトル包絡を抽出
+  const envelope: number[] = [];
+  const windowSize = 5;
+
+  for (let i = 0; i < dataArray.length; i++) {
+    let sum = 0;
+    let count = 0;
+
+    for (let j = -windowSize; j <= windowSize; j++) {
+      const index = i + j;
+      if (index >= 0 && index < dataArray.length) {
+        sum += dataArray[index];
+        count++;
+      }
+    }
+
+    envelope.push(sum / count);
+  }
+
+  return envelope;
+}
+
+/**
+ * 2-4kHz帯域のエネルギー評価
+ * 研究（Nature 2022）: この帯域が声色（Timbre）の決定的要素
+ */
+export function analyze2to4kHzBand(
+  analyser: AnalyserNode,
+  audioContext: AudioContext
+): number {
+  const sampleRate = audioContext.sampleRate;
+  const bufferLength = analyser.frequencyBinCount;
+  const dataArray = new Uint8Array(bufferLength);
+  analyser.getByteFrequencyData(dataArray);
+
+  // 周波数ビンのインデックスを計算
+  const binSize = sampleRate / (bufferLength * 2);
+  const bin2kHz = Math.floor(2000 / binSize);
+  const bin4kHz = Math.floor(4000 / binSize);
+
+  // 2-4kHz帯域のエネルギーを計算
+  let energy = 0;
+  let count = 0;
+
+  for (let i = bin2kHz; i <= bin4kHz && i < dataArray.length; i++) {
+    energy += dataArray[i];
+    count++;
+  }
+
+  // 正規化（0-1）
+  return count > 0 ? (energy / count) / 255 : 0;
+}
+
+/**
+ * Brightness（明るさ）スコアの計算
+ * 研究: 声色の最も強い知覚的特徴の一つ
+ */
+export function calculateBrightness(spectralCentroid: number, sampleRate: number): number {
+  // Spectral Centroidが高いほど明るい
+  // サンプルレートの25%を基準に正規化（一般的には4000-6000Hz付近）
+  const maxBrightness = sampleRate * 0.25;
+  return Math.min(spectralCentroid / maxBrightness, 1);
+}
+
+/**
+ * 発声モード（声区）の検出
+ * Chest Voice（胸声）、Falsetto（裏声）、Mixed Voice（ミックス）
+ */
+export function detectVoiceRegistration(
+  pitch: number,
+  spectralCentroid: number,
+  harmonicity: number,
+  rms: number,
+  gender: 'male' | 'female' | 'unknown' = 'unknown'
+): VoiceRegistration {
+  let type: VoiceRegistrationType = 'unknown';
+  let confidence = 0;
+
+  // ピッチ範囲の判定
+  let pitchRange: 'low' | 'mid' | 'high';
+  if (pitch < 150) {
+    pitchRange = 'low';
+  } else if (pitch < 250) {
+    pitchRange = 'mid';
+  } else {
+    pitchRange = 'high';
+  }
+
+  // 高調波比率（Harmonicity）と強度（RMS）から判定
+  const harmonicRatio = harmonicity;
+
+  // スペクトル傾斜（高周波成分の減衰度）
+  // Spectral Centroidが高い = 高周波成分が多い = 裏声的
+  const spectralTilt = spectralCentroid / 5000; // 正規化
+
+  // 発声モードの判定ロジック
+  if (pitchRange === 'high' && harmonicRatio < 0.6 && spectralTilt > 0.5) {
+    // 高ピッチ、低調波性、高周波成分多い → Falsetto（裏声）
+    type = 'falsetto';
+    confidence = 0.7 + (spectralTilt - 0.5) * 0.6;
+  } else if (pitchRange === 'low' && harmonicRatio > 0.6 && rms > 0.3) {
+    // 低ピッチ、高調波性、強い → Chest Voice（胸声）
+    type = 'chest';
+    confidence = 0.7 + (harmonicRatio - 0.6) * 0.75;
+  } else if (pitchRange === 'mid') {
+    // 中ピッチ → Mixed Voice（ミックス）の可能性
+    type = 'mixed';
+    confidence = 0.5 + Math.abs(harmonicRatio - 0.7) * 0.5;
+  } else {
+    // その他 → unknown
+    type = 'unknown';
+    confidence = 0.3;
+  }
+
+  // 性別を考慮した調整
+  if (gender === 'male' && pitch > 250) {
+    // 男性で高ピッチ → Falsettoの可能性が高い
+    if (type !== 'falsetto') {
+      type = 'falsetto';
+      confidence = Math.min(confidence + 0.2, 1);
+    }
+  } else if (gender === 'female' && pitch < 150) {
+    // 女性で低ピッチ → Chest Voiceの可能性が高い
+    if (type !== 'chest') {
+      type = 'chest';
+      confidence = Math.min(confidence + 0.2, 1);
+    }
+  }
+
+  return {
+    type,
+    confidence: Math.min(confidence, 1),
+    indicators: {
+      pitchRange,
+      harmonicRatio,
+      spectralTilt,
+    },
+  };
+}
+
+/**
+ * 声質 vs 声色の分離分析
+ * 声質: 変更困難な固有特性
+ * 声色: 訓練可能な特性
+ */
+export function analyzeQualityVsTimbre(
+  features: Partial<VoiceFeatures>,
+  featureHistory: Partial<VoiceFeatures>[]
+): VoiceQualityTimbreAnalysis {
+  // 声道の長さを推定（フォルマントから）
+  const vocalTractLength = features.f1 && features.f2
+    ? 35000 / (2 * ((features.f1 + features.f2) / 2)) // 簡易推定式
+    : 17.5; // 平均値（cm）
+
+  // 固有の音色特性（変動が少ない）
+  const fundamentalCharacter = features.spectralCentroid
+    ? features.spectralCentroid > 2500
+      ? 'bright'
+      : features.spectralCentroid < 1500
+      ? 'dark'
+      : 'neutral'
+    : 'neutral';
+
+  // 固有の共鳴特性（フォルマント構造）
+  const innateResonance = features.avgFormant
+    ? features.avgFormant / 2000 // 正規化
+    : 0.5;
+
+  // 声色の明るさ（変動可能）
+  const brightness = features.brightness || 0.5;
+
+  // スペクトル包絡の形状（訓練で変更可能）
+  const spectralEnvelopeShape = features.spectralEnvelope
+    ? features.spectralEnvelope.length > 100
+      ? 'rich'
+      : features.spectralEnvelope.length > 50
+      ? 'moderate'
+      : 'simple'
+    : 'unknown';
+
+  // 声色の豊かさ（倍音構造の複雑さ）
+  const timbreRichness = features.harmonicity || 0.5;
+
+  // 制御可能な共鳴（フォルマントの可変性）
+  let controllableResonance = 0.5;
+  if (featureHistory.length > 10) {
+    // フォルマントの変動幅から可変性を評価
+    const f1Values = featureHistory.map(f => f.f1).filter((v): v is number => v !== undefined && v !== null);
+    const f2Values = featureHistory.map(f => f.f2).filter((v): v is number => v !== undefined && v !== null);
+
+    if (f1Values.length > 0 && f2Values.length > 0) {
+      const f1Stats = calculateFeatureStatistics(f1Values);
+      const f2Stats = calculateFeatureStatistics(f2Values);
+
+      // 変動係数（CV）で可変性を評価
+      const f1CV = f1Stats.mean > 0 ? f1Stats.std / f1Stats.mean : 0;
+      const f2CV = f2Stats.mean > 0 ? f2Stats.std / f2Stats.mean : 0;
+
+      controllableResonance = Math.min((f1CV + f2CV) / 2, 1);
+    }
+  }
+
+  // 声色の可変性（Timbre Flexibility）
+  // スペクトル特徴の変動が大きいほど、声色を変えやすい
+  let timbreFlexibility = 0.5;
+  if (featureHistory.length > 10) {
+    const centroidValues = featureHistory
+      .map(f => f.spectralCentroid)
+      .filter((v): v is number => v !== undefined && v !== null);
+
+    if (centroidValues.length > 0) {
+      const centroidStats = calculateFeatureStatistics(centroidValues);
+      const centroidCV = centroidStats.mean > 0 ? centroidStats.std / centroidStats.mean : 0;
+
+      timbreFlexibility = Math.min(centroidCV * 2, 1);
+    }
+  }
+
+  return {
+    quality: {
+      vocalTractLength,
+      fundamentalCharacter,
+      innateResonance,
+    },
+    timbre: {
+      brightness,
+      spectralEnvelopeShape,
+      timbreRichness,
+      controllableResonance,
+    },
+    timbreFlexibility,
   };
 }

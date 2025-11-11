@@ -1,7 +1,10 @@
 'use client';
 
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { useVoiceClassification, VoiceType } from '@/hooks/useVoiceClassification';
+import { useAdvancedVoiceAnalysis } from '@/hooks/useAdvancedVoiceAnalysis';
+import { analyzeQualityVsTimbre, VoiceQualityTimbreAnalysis } from '@/lib/voiceFeatures';
+import SpectralEnvelopeVisualizer from './SpectralEnvelopeVisualizer';
 
 interface VoiceClassifierProps {
   analyser: AnalyserNode | null;
@@ -46,8 +49,31 @@ export default function VoiceClassifier({
     currentF2
   );
 
+  // 高度な音響分析
+  const advancedAnalysis = useAdvancedVoiceAnalysis(
+    analyser,
+    audioContext,
+    currentPitch,
+    currentF1,
+    currentF2
+  );
+
+  // 声質 vs 声色の分離分析
+  const [qualityTimbreAnalysis, setQualityTimbreAnalysis] = useState<VoiceQualityTimbreAnalysis | null>(null);
+
+  // 分析結果を更新
+  useEffect(() => {
+    if (advancedAnalysis.currentFeatures && advancedAnalysis.sampleCount >= 10) {
+      const analysis = analyzeQualityVsTimbre(
+        advancedAnalysis.currentFeatures,
+        [] // TODO: 履歴を保持する実装
+      );
+      setQualityTimbreAnalysis(analysis);
+    }
+  }, [advancedAnalysis.currentFeatures, advancedAnalysis.sampleCount]);
+
   // 分類結果が変わったら親コンポーネントに通知
-  React.useEffect(() => {
+  useEffect(() => {
     if (onClassificationChange) {
       onClassificationChange(classification);
     }
@@ -287,8 +313,127 @@ export default function VoiceClassifier({
           </div>
         )}
 
+        {/* 発声モード検出 */}
+        {advancedAnalysis.currentFeatures?.voiceRegistration && (
+          <div className="mt-4 p-4 bg-gradient-to-r from-indigo-50 to-purple-50 rounded-lg border border-indigo-200">
+            <h4 className="text-sm font-bold text-indigo-900 mb-2">
+              🎤 発声モード検出（両声類訓練）
+            </h4>
+            <div className="flex items-center gap-4">
+              <div>
+                <span className="text-xs text-indigo-700">検出モード:</span>
+                <span className="ml-2 px-3 py-1 rounded-full text-sm font-bold bg-indigo-200 text-indigo-900">
+                  {advancedAnalysis.currentFeatures.voiceRegistration.type === 'falsetto' && '裏声 (Falsetto)'}
+                  {advancedAnalysis.currentFeatures.voiceRegistration.type === 'chest' && '胸声 (Chest Voice)'}
+                  {advancedAnalysis.currentFeatures.voiceRegistration.type === 'mixed' && 'ミックス (Mixed Voice)'}
+                  {advancedAnalysis.currentFeatures.voiceRegistration.type === 'unknown' && '不明'}
+                </span>
+              </div>
+              <div>
+                <span className="text-xs text-indigo-700">信頼度:</span>
+                <span className="ml-2 text-lg font-bold text-indigo-900">
+                  {(advancedAnalysis.currentFeatures.voiceRegistration.confidence * 100).toFixed(0)}%
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* スペクトル包絡の可視化 */}
+        {advancedAnalysis.currentFeatures?.spectralEnvelope &&
+          advancedAnalysis.currentFeatures.timbreBand2_4kHz !== undefined &&
+          audioContext && (
+          <div className="mt-6">
+            <SpectralEnvelopeVisualizer
+              spectralEnvelope={advancedAnalysis.currentFeatures.spectralEnvelope}
+              timbreBand2_4kHz={advancedAnalysis.currentFeatures.timbreBand2_4kHz}
+              sampleRate={audioContext.sampleRate}
+            />
+          </div>
+        )}
+
+        {/* 声質 vs 声色の分離分析 */}
+        {qualityTimbreAnalysis && (
+          <div className="mt-6 p-6 bg-gradient-to-br from-amber-50 to-orange-50 rounded-lg border-2 border-amber-200">
+            <h3 className="text-lg font-bold text-amber-900 mb-4">
+              🔬 声質 vs 声色 分離分析
+            </h3>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* 声質（固有特性） */}
+              <div className="bg-white/70 rounded-lg p-4">
+                <h4 className="font-semibold text-amber-900 mb-3 flex items-center gap-2">
+                  <span>🧬</span>
+                  <span>声質（変更困難）</span>
+                </h4>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-amber-700">声道の長さ:</span>
+                    <span className="font-bold text-amber-900">
+                      {qualityTimbreAnalysis.quality.vocalTractLength.toFixed(1)} cm
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-amber-700">基本特性:</span>
+                    <span className="font-bold text-amber-900">
+                      {qualityTimbreAnalysis.quality.fundamentalCharacter === 'bright' && '明るい'}
+                      {qualityTimbreAnalysis.quality.fundamentalCharacter === 'dark' && '暗い'}
+                      {qualityTimbreAnalysis.quality.fundamentalCharacter === 'neutral' && '中性'}
+                    </span>
+                  </div>
+                </div>
+                <p className="mt-3 text-xs text-amber-700 bg-amber-50 p-2 rounded">
+                  これらは生まれつきの特性で、トレーニングでは変更困難です。
+                </p>
+              </div>
+
+              {/* 声色（可変特性） */}
+              <div className="bg-white/70 rounded-lg p-4">
+                <h4 className="font-semibold text-orange-900 mb-3 flex items-center gap-2">
+                  <span>🎨</span>
+                  <span>声色（訓練可能）</span>
+                </h4>
+                <div className="space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-orange-700">明るさ:</span>
+                    <span className="font-bold text-orange-900">
+                      {(qualityTimbreAnalysis.timbre.brightness * 100).toFixed(0)}%
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-orange-700">声色の豊かさ:</span>
+                    <span className="font-bold text-orange-900">
+                      {(qualityTimbreAnalysis.timbre.timbreRichness * 100).toFixed(0)}%
+                    </span>
+                  </div>
+                </div>
+                <p className="mt-3 text-xs text-orange-700 bg-orange-50 p-2 rounded">
+                  これらはボイストレーニングで改善可能な特性です。
+                </p>
+              </div>
+            </div>
+
+            {/* 声色の可変性スコア */}
+            <div className="mt-4 p-4 bg-white/70 rounded-lg">
+              <h4 className="font-semibold text-amber-900 mb-2">
+                声色の可変性（Timbre Flexibility）
+              </h4>
+              <div className="flex items-center gap-3">
+                <div className="flex-1 h-4 bg-gray-200 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-gradient-to-r from-amber-400 to-orange-500"
+                    style={{ width: `${qualityTimbreAnalysis.timbreFlexibility * 100}%` }}
+                  />
+                </div>
+                <span className="text-2xl font-bold text-amber-900">
+                  {(qualityTimbreAnalysis.timbreFlexibility * 100).toFixed(0)}%
+                </span>
+              </div>
+            </div>
+          </div>
+        )}
+
         {/* 説明 */}
-        <div className="bg-gray-50 border border-gray-200 rounded-lg p-4">
+        <div className="bg-gray-50 border border-gray-200 rounded-lg p-4 mt-6">
           <h4 className="font-semibold text-gray-900 mb-2">💡 研究ベースAI声質分析について</h4>
           <ul className="text-sm text-gray-700 space-y-1">
             <li>• 5秒間で50サンプルを収集し、多次元的に分析</li>
